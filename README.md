@@ -18,10 +18,13 @@ oryginalnymi i znormalizowanymi utopia–nadir).
 ### Jak uruchomić (bez rejestracji, bez licencji)
 
 Wymagania: Python 3 (bez dodatkowych pakietów) i GLPK. GLPK to mały program z linii poleceń:
-ok. 2,5 MB razem z bibliotekami, bez konta, licencji ani usług w tle.
+ok. 1–2,5 MB zależnie od dystrybucji, bez konta, licencji ani usług w tle.
 
 ```bash
-sudo apt install glpk-utils        # Ubuntu/Debian; macOS: brew install glpk
+sudo apt install glpk-utils        # Ubuntu/Debian
+sudo dnf install glpk-utils        # Fedora
+brew install glpk                  # macOS
+# Nix/Home Manager: dopisz `glpk` do home.packages i zastosuj konfigurację
 cd projekt1/glpk
 python3 uruchom_glpk.py            # cała analiza z raportu -> wyniki.csv
 ```
@@ -33,7 +36,7 @@ cd projekt1/ampl
 glpsol -m pasze.mod -d pasze.dat -o wynik.txt   # domyślnie średnia ważona, w1 = w2 = 0,5
 ```
 
-Odinstalowanie: `sudo apt remove --autoremove glpk-utils` (macOS: `brew uninstall glpk`).
+Odinstalowanie: `sudo apt remove --autoremove glpk-utils` (Fedora: `sudo dnf remove glpk-utils`, macOS: `brew uninstall glpk`, Nix: usuń `glpk` z home.packages).
 
 ### Pobaw się wagami
 
