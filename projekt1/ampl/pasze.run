@@ -1,0 +1,62 @@
+# ==============================================================
+#  WD Projekt 1 - skrypt AMPL: tabela wyplat, analiza wag
+#  uruchomienie:  ampl pasze.run
+# ==============================================================
+reset;
+model pasze.mod;
+data  pasze.dat;
+option solver highs;           # dowolny solver LP (cplex, gurobi, highs...)
+option display_precision 6;
+
+param U1; param U2;            # wektor utopii
+param N1; param N2;            # wektor nadiru (z tabeli wyplat)
+param F1opt; param F2opt;
+
+# ---------- 1. Tabela wyplat (zadania leksykograficzne) ----------
+# max f1, potem max f2 przy f1 = f1*
+let tryb := 1; solve; let F1opt := f1;
+let lo1 := F1opt - 1e-6; let tryb := 2; solve;
+printf "lexmax(f1,f2): x1=%.4f x2=%.4f f1=%.2f f2=%.2f\n", x['K1'], x['K2'], f1, f2;
+let U1 := f1; let N2 := f2; let lo1 := -1e9;
+# max f2, potem max f1 przy f2 = f2*
+let tryb := 2; solve; let F2opt := f2;
+let lo2 := F2opt - 1e-6; let tryb := 1; solve;
+printf "lexmax(f2,f1): x1=%.4f x2=%.4f f1=%.2f f2=%.2f\n", x['K1'], x['K2'], f1, f2;
+let U2 := f2; let N1 := f1; let lo2 := -1e9;
+printf "utopia = (%.2f, %.2f), nadir = (%.2f, %.2f)\n", U1, U2, N1, N2;
+
+param nw := 20;
+set W := 0..nw;
+
+# ---------- 2-3. Srednia wazona (6.3) ----------
+printf "\nSREDNIA WAZONA - oceny w jednostkach oryginalnych\n";
+printf "  w1     w2      x1      x2       f1       f2\n";
+let tryb := 3; let yd1 := 0; let r1 := 1; let yd2 := 0; let r2 := 1;
+for {k in W} {
+  let w1 := k/nw; let w2 := 1 - w1;
+  solve >/dev/null;
+  printf "%5.2f %5.2f %7.4f %7.4f %8.2f %8.2f\n", w1, w2, x['K1'], x['K2'], f1, f2;
+}
+printf "\nSREDNIA WAZONA - oceny znormalizowane (utopia/nadir)\n";
+let yd1 := N1; let r1 := U1 - N1; let yd2 := N2; let r2 := U2 - N2;
+for {k in W} {
+  let w1 := k/nw; let w2 := 1 - w1;
+  solve >/dev/null;
+  printf "%5.2f %5.2f %7.4f %7.4f %8.2f %8.2f\n", w1, w2, x['K1'], x['K2'], f1, f2;
+}
+
+# ---------- 4-5. Maksymin wazony (regularyzowany) ----------
+printf "\nMAKSYMIN WAZONY - oceny w jednostkach oryginalnych\n";
+let tryb := 4; let yd1 := 0; let r1 := 1; let yd2 := 0; let r2 := 1;
+for {k in 1..nw-1} {
+  let w1 := k/nw; let w2 := 1 - w1;
+  solve >/dev/null;
+  printf "%5.2f %5.2f %7.4f %7.4f %8.2f %8.2f %8.3f\n", w1, w2, x['K1'], x['K2'], f1, f2, z;
+}
+printf "\nMAKSYMIN WAZONY - oceny znormalizowane (utopia/nadir)\n";
+let yd1 := N1; let r1 := U1 - N1; let yd2 := N2; let r2 := U2 - N2;
+for {k in 1..nw-1} {
+  let w1 := k/nw; let w2 := 1 - w1;
+  solve >/dev/null;
+  printf "%5.2f %5.2f %7.4f %7.4f %8.2f %8.2f %8.4f\n", w1, w2, x['K1'], x['K2'], f1, f2, z;
+}

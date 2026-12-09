@@ -1,0 +1,13 @@
+# WD Projekt 1 - dane z tresci zadania
+set K := K1 K2;
+set S := bialko sole witaminy;
+
+param a :      K1   K2 :=
+  bialko       60   50
+  sole         24   60
+  witaminy      0   10 ;
+
+param bmin := bialko 150  sole 120  witaminy 10 ;
+param e    := K1 400  K2 200 ;
+param c    := K1 300  K2 250 ;
+param B    := 1200 ;

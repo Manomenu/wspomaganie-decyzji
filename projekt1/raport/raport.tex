@@ -1,0 +1,291 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,frame=single,framerule=0.3pt,
+  commentstyle=\color{gray},keywordstyle=\bfseries,breaklines=true,
+  morekeywords={set,param,var,maximize,minimize,subject,to,s.t.,if,then,else,let,for,solve,printf,model,data,option,reset,integer,default,in,sum},
+  morecomment=[l]{\#}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\x}{\mathbf{x}}
+\newcommand{\y}{\mathbf{y}}
+\newcommand{\f}{\mathbf{f}}
+
+\title{Wspomaganie decyzji -- Projekt 1\\[2pt]\large Dwukryterialny model doboru koncentratów paszowych}
+\author{Imię i nazwisko, nr albumu}
+\date{grudzień 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Raport przedstawia liniowy model wyboru dziennego zakupu dwóch koncentratów paszowych przy dwóch kryteriach: maksymalizacji wartości energetycznej paszy i maksymalizacji oszczędności. Model sformułowano jako zadanie optymalizacji wielokryterialnej, wyznaczono macierz realizacji celów, wektory utopii i nadiru oraz zbiór rozwiązań efektywnych. Następnie zbadano dwie skalaryzacje omawiane w lekcji~6: skalaryzację ważoną sumą ocen (średnią ważoną) oraz maksyminową skalaryzację ważoną, w wersji z ocenami w jednostkach oryginalnych i znormalizowanymi. Obliczenia wykonano w języku modelowania zgodnym z AMPL. Pojęcia i oznaczenia przyjęto za materiałami wykładowymi (lekcje 1--7).
+\end{abstract}
+
+\section{Specyfikacja problemu decyzyjnego}
+
+Gospodarstwo rolne wytwarza paszę z własnych pasz zielonych i uzupełnia ją koncentratami K1 i K2 kupowanymi na rynku. Decydentem jest gospodarstwo, a decyzja dotyczy dziennej ilości zakupu każdego z koncentratów. Dane zadania zestawiono w tabeli~\ref{tab:dane}.
+
+\begin{table}[H]\centering\small
+\caption{Dane zadania (na 1 kg koncentratu) i wymagania dziennej dawki}\label{tab:dane}
+\begin{tabular}{lrrr}\toprule
+ & K1 & K2 & wymaganie \\\midrule
+białko [j.] & 60 & 50 & $\ge 150$\\
+sole mineralne [j.] & 24 & 60 & $\ge 120$\\
+witaminy [j.] & 0 & 10 & $\ge 10$\\
+energia [kcal] & 400 & 200 & maksymalizować\\
+cena [zł] & 300 & 250 & suma $\le 1200$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Przyjęte założenia upraszczające (wynikające z treści zadania):
+\begin{itemize}\itemsep0pt
+\item zawartości składników, energia i koszt są proporcjonalne do ilości koncentratu i addytywne (zależności liniowe, lekcja~2.1);
+\item koncentraty są podzielne (zmienne ciągłe), ceny i zawartości są znane i stałe;
+\item rozpatrywany jest jeden, typowy dzień; nie ma zapasów ani ograniczeń podaży.
+\end{itemize}
+
+\section{Model dwukryterialny (punkt 1)}
+
+\paragraph{Zmienne decyzyjne.} $x_1, x_2 \ge 0$ -- dzienna ilość zakupu koncentratu K1 i K2 [kg], $\x=(x_1,x_2)\in\R^2$.
+
+\paragraph{Ograniczenia (zbiór dopuszczalny $Q$).}
+\begin{align}
+60x_1 + 50x_2 &\ge 150 && \text{(białko)} \label{c:b}\\
+24x_1 + 60x_2 &\ge 120 && \text{(sole mineralne)} \label{c:s}\\
+10x_2 &\ge 10 && \text{(witaminy)} \label{c:w}\\
+300x_1 + 250x_2 &\le 1200 && \text{(budżet dzienny)} \label{c:k}\\
+x_1,\ x_2 &\ge 0 \notag
+\end{align}
+
+\paragraph{Funkcje oceny.} Oba cele są celami kierunkowymi (lekcja~3.1). Cel ,,minimalizować wydatki'' wyrażony jest w zadaniu jako maksymalizacja oszczędności, czyli funkcji $z' = M - z$ ze stałą $M = 1200$:
+\begin{align}
+f_1(\x) &= 400x_1 + 200x_2 && \text{energia [kcal]},\\
+f_2(\x) &= 1200 - (300x_1 + 250x_2) && \text{oszczędność [zł]}.
+\end{align}
+
+\paragraph{Zadanie optymalizacji wielokryterialnej} (postać (5.1) z lekcji~5):
+\begin{equation}\label{eq:wk}
+\max\{(f_1(\x), f_2(\x)) : \x \in Q\}.
+\end{equation}
+Wektor ocen $\y = \f(\x) = (f_1(\x), f_2(\x))$, a $A = \f(Q)$ oznacza zbiór ocen osiągalnych. Rozwiązaniem zadania są rozwiązania efektywne, czyli takie $\x \in Q$, dla których wektor ocen jest niezdominowany ($\y \in N(A)$).
+
+\subsection{Analiza zbioru dopuszczalnego}
+
+Zbiór $Q$ jest wielokątem o wierzchołkach podanych w tabeli~\ref{tab:wierz} (rys.~\ref{fig:q}). Ograniczenie budżetowe jest spełnione z zapasem we wszystkich wierzchołkach poza P4 i P5, a ograniczenie witamin wymusza $x_2 \ge 1$ (K1 nie zawiera witamin).
+
+\begin{table}[H]\centering\small
+\caption{Wierzchołki zbioru dopuszczalnego $Q$ i odpowiadające im wektory ocen}\label{tab:wierz}
+\begin{tabular}{lrrrrl}\toprule
+punkt & $x_1$ & $x_2$ & $f_1$ [kcal] & $f_2$ [zł] & aktywne ograniczenia\\\midrule
+P1 & 0 & 3 & 600 & 450 & białko, $x_1\ge0$ \\
+P2 & 1,25 & 1,5 & 800 & 450 & białko, sole\\
+P3 & 2,5 & 1 & 1200 & 200 & sole, witaminy\\
+P4 & 3,167 & 1 & 1466,7 & 0 & witaminy, budżet\\
+P5 & 0 & 4,8 & 960 & 0 & budżet, $x_1\ge0$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\begin{minipage}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{fig/q.pdf}\end{minipage}\hfill
+\begin{minipage}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{fig/a.pdf}\end{minipage}
+\caption{Lewa: zbiór dopuszczalny $Q$ w przestrzeni decyzji. Prawa: zbiór ocen osiągalnych $A$ w przestrzeni ocen; pogrubiona łamana to zbiór wektorów niezdominowanych $N(A)$.}\label{fig:q}
+\end{figure}
+
+\paragraph{Ważna własność modelu.} Wydatki $300x_1 + 250x_2 = 5\,(60x_1 + 50x_2)$ są dokładnie pięciokrotnością zawartości białka. Minimalny koszt (750 zł, czyli $f_2 = 450$) osiąga więc cały odcinek P1--P2 ograniczenia białka. Zadanie $\max\{f_2(\x):\x\in Q\}$ ma niejednoznaczne rozwiązanie: punkt P1 o wektorze ocen $(600, 450)$ jest zdominowany przez P2 o wektorze $(800, 450)$. Jest to sytuacja opisana w lekcji~6.1: jednoznaczne w przestrzeni ocen rozwiązanie optymalne skalaryzacji słabo monotonicznej jest efektywne, ale przy braku jednoznaczności solwer może zwrócić rozwiązanie zdominowane. Ta własność wraca w analizie obu skalaryzacji.
+
+\subsection{Macierz realizacji celów, wektory utopii i nadiru}
+
+Zgodnie z lekcją~5.3 jako pierwszy krok rozwiązano zadania jednokryterialne $\max\{f_j(\x):\x\in Q\}$ (5.5). Ze względu na niejednoznaczność przy $f_2$ zastosowano zadania leksykograficzne (lekcja~6.1, podejście sekwencyjne): $\operatorname{lexmax}\{(f_1, f_2)\}$ oraz $\operatorname{lexmax}\{(f_2, f_1)\}$. Dzięki temu wektory $\y^1$ i $\y^2$ są niezdominowane i wektor nadiru daje najściślejsze ograniczenie $N(A)$.
+
+\begin{table}[H]\centering\small
+\caption{Macierz realizacji celów $T=(t_{ij})$, $t_{ij}=f_i(\x^j)$}\label{tab:payoff}
+\begin{tabular}{lccc}\toprule
+ & optymalizacja $f_1$ ($\x^1=$ P4) & optymalizacja $f_2$ ($\x^2=$ P2) & \\\midrule
+$f_1$ [kcal] & \textbf{1466,67} & 800 & $y^u_1 = 1466{,}67$, $y^n_1 = 800$\\
+$f_2$ [zł] & 0 & \textbf{450} & $y^u_2 = 450$, $y^n_2 = 0$\\\bottomrule
+\end{tabular}
+\end{table}
+
+Wektor utopii $\y^u = (1466{,}67;\ 450)$ jest nieosiągalny, co potwierdza konflikt kryteriów. Wszystkie wektory niezdominowane leżą w prostokącie $\y^n \le \y \le \y^u$ (lekcja~5.3). Zbiór $N(A)$ to łamana P2--P3--P4 (rys.~\ref{fig:q}), a rozwiązania efektywne to krawędzie P2--P3 (ograniczenie soli) i P3--P4 (ograniczenie witamin) zbioru $Q$.
+
+Nachylenie łamanej ma interpretację ekonomiczną. Na odcinku P2--P3 rezygnacja z 1 zł oszczędności daje $400/250 = 1{,}6$ kcal, a na odcinku P3--P4 już tylko $266{,}7/200 = 1{,}33$ kcal. Krańcowy przyrost energii maleje, a zbiór $A$ jest wypukły.
+
+\section{Skalaryzacja średnią ważoną (punkt 2)}
+
+Zgodnie z (6.3) z lekcji~6 rozwiązujemy zadanie
+\begin{equation}\label{eq:ws}
+\max\{\, w_1 f_1(\x) + w_2 f_2(\x) \;:\; \x \in Q \,\},\qquad w_1, w_2 > 0,\ w_1 + w_2 = 1 .
+\end{equation}
+Wagi znormalizowane do jedności dają średnią ważoną ocen. Dla dowolnych dodatnich wag rozwiązanie optymalne (\ref{eq:ws}) jest efektywne. Pełna postać modelu: zmienne $x_1,x_2$, ograniczenia (\ref{c:b})--(\ref{c:k}) i funkcja celu
+\[
+\max\ w_1(400x_1+200x_2) + w_2\bigl(1200-300x_1-250x_2\bigr).
+\]
+
+\paragraph{Wariant ze znormalizowanymi ocenami.} Oceny mają różne jednostki (kcal i zł) i różne zakresy zmienności na $N(A)$: 666,7 kcal oraz 450 zł. Waga $w_1 = 0{,}5$ nie oznacza więc ,,równego traktowania'' kryteriów. Dlatego rozpatrzono także oceny przeskalowane jak w implementacjach metody punktu odniesienia (lekcja~7.2), z czynnikami $\lambda_i = 1/(y^u_i - y^n_i)$ i początkiem układu przesuniętym do nadiru (funkcje osiągnięcia, lekcja~6.2):
+\begin{equation}\label{eq:norm}
+\hat f_i(\x) = \frac{f_i(\x) - y^n_i}{y^u_i - y^n_i} \in [0,1]\ \text{na } N(A),\qquad
+\max\{\, w_1 \hat f_1(\x) + w_2 \hat f_2(\x) : \x\in Q\,\}.
+\end{equation}
+Jest to liniowa funkcja osiągnięcia $\sum_i w_i\lambda_i(y_i - y^n_i)$. Zgodnie z lekcją~6.2 przesunięcie układu nie zmienia relacji preferencji ważonej sumy, a przeskalowanie zmienia jedynie interpretację wag.
+
+\section{Model w postaci dla solwera}
+
+Model zapisano w języku AMPL z rozdzieleniem modelu (\texttt{pasze.mod}) i danych (\texttt{pasze.dat}), zgodnie z lekcją~1--2. Jeden plik modelu obsługuje wszystkie warianty: parametr \texttt{tryb} wybiera funkcję celu, a parametry $y^d_i$, $r_i$ przełączają oceny oryginalne ($y^d=0$, $r=1$) i znormalizowane ($y^d=\y^n$, $r=\y^u-\y^n$). Parametry \texttt{lo1}, \texttt{lo2} realizują drugi poziom zadań leksykograficznych.
+
+\lstinputlisting[caption={Plik modelu \texttt{pasze.mod}},label=lst:mod]{../ampl/pasze.mod}
+\lstinputlisting[caption={Plik danych \texttt{pasze.dat}}]{../ampl/pasze.dat}
+
+Analiza wpływu wag to pętla po $w_1 = 0; 0{,}05; \ldots; 1$ (skrypt \texttt{pasze.run} w załączniku). Fragment dla średniej ważonej:
+\begin{lstlisting}
+let tryb := 3;
+for {k in 0..20} {
+  let w1 := k/20; let w2 := 1 - w1;
+  solve;
+  printf "%5.2f %5.2f %7.4f %7.4f %8.2f %8.2f\n", w1, w2, x['K1'], x['K2'], f1, f2;
+}
+\end{lstlisting}
+
+\paragraph{Wykonanie obliczeń.} Obliczenia przedstawione w raporcie wykonano solwerem GLPK 5.0 (\texttt{glpsol}). Czyta on model w języku GNU MathProg, będącym podzbiorem AMPL, więc użyto tego samego pliku \texttt{pasze.mod} i \texttt{pasze.dat}. MathProg nie ma instrukcji \texttt{for \ldots\ solve}, dlatego pętlę po wagach z \texttt{pasze.run} zrealizowano krótkim skryptem (\texttt{uruchom\_glpk.py}), który dla każdego zestawu wag uruchamia \texttt{glpsol} z innym plikiem parametrów. Wyniki sprawdzono niezależnie solwerem HiGHS i są zgodne.
+
+\section{Analiza rozwiązań skalaryzacji ważonej (punkt 3)}
+
+\begin{table}[H]\centering\small
+\caption{Rozwiązania skalaryzacji średnią ważoną dla wybranych wag}\label{tab:ws}
+\begin{tabular}{rr|lrr|lrr}\toprule
+ & & \multicolumn{3}{c|}{oceny oryginalne (\ref{eq:ws})} & \multicolumn{3}{c}{oceny znormalizowane (\ref{eq:norm})}\\
+$w_1$ & $w_2$ & punkt & $f_1$ & $f_2$ & punkt & $f_1$ & $f_2$\\\midrule
+0,00 & 1,00 & P1 & 600,0 & 450,0 & P1 & 600,0 & 450,0\\
+0,05 & 0,95 & P2 & 800,0 & 450,0 & P2 & 800,0 & 450,0\\
+0,10 & 0,90 & P2 & 800,0 & 450,0 & P2 & 800,0 & 450,0\\
+0,20 & 0,80 & P2 & 800,0 & 450,0 & P2 & 800,0 & 450,0\\
+0,30 & 0,70 & P2 & 800,0 & 450,0 & P2 & 800,0 & 450,0\\
+0,35 & 0,65 & P2 & 800,0 & 450,0 & P2 & 800,0 & 450,0\\
+0,40 & 0,60 & P3 & 1200,0 & 200,0 & P2 & 800,0 & 450,0\\
+0,45 & 0,55 & P4 & 1466,7 & 0,0 & P2 & 800,0 & 450,0\\
+0,50 & 0,50 & P4 & 1466,7 & 0,0 & P3 & 1200,0 & 200,0\\
+0,55 & 0,45 & P4 & 1466,7 & 0,0 & P4 & 1466,7 & 0,0\\
+0,60 & 0,40 & P4 & 1466,7 & 0,0 & P4 & 1466,7 & 0,0\\
+0,70 & 0,30 & P4 & 1466,7 & 0,0 & P4 & 1466,7 & 0,0\\
+0,80 & 0,20 & P4 & 1466,7 & 0,0 & P4 & 1466,7 & 0,0\\
+0,90 & 0,10 & P4 & 1466,7 & 0,0 & P4 & 1466,7 & 0,0\\
+0,95 & 0,05 & P4 & 1466,7 & 0,0 & P4 & 1466,7 & 0,0\\
+1,00 & 0,00 & P4 & 1466,7 & 0,0 & P4 & 1466,7 & 0,0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{fig/ws.pdf}
+\caption{Wartości ocen rozwiązania skalaryzacji ważonej w funkcji wagi $w_1$.}\label{fig:ws}
+\end{figure}
+
+\paragraph{Wnioski.}
+\begin{enumerate}
+\item \textbf{Solwer wyznacza tylko wierzchołki.} Dla wszystkich wag otrzymujemy jeden z trzech efektywnych wierzchołków P2, P3 lub P4. Wartości ocen zmieniają się skokowo (rys.~\ref{fig:ws}). Jest to sytuacja z rys.~6.3 lekcji~6: wektory niezdominowane z wnętrza odcinków P2--P3 i P3--P4 są optymalne tylko przy jednym konkretnym stosunku wag, a i wtedy solwer simpleksowy zwraca wierzchołek. Kompromisy pośrednie są w praktyce nieosiągalne.
+\item \textbf{Progi przełączenia.} Rozwiązanie zmienia się, gdy gradient funkcji celu staje się prostopadły do krawędzi $N(A)$, czyli gdy $w_1\,\Delta f_1 + w_2\,\Delta f_2 = 0$ wzdłuż krawędzi. Dla ocen oryginalnych:
+P2$\to$P3 przy $400w_1 = 250w_2$, czyli $w_1 = 5/13 \approx 0{,}385$; P3$\to$P4 przy $266{,}7w_1 = 200w_2$, czyli $w_1 = 3/7 \approx 0{,}429$.
+Dla ocen znormalizowanych: $w_1 = 25/52 \approx 0{,}481$ oraz $w_1 = 10/19 \approx 0{,}526$. Obliczenia przy $w_1$ równym progowi $\pm 0{,}001$ potwierdzają te wartości. Stosunek $w_1/w_2$ można czytać jako cenę 1 kcal wyrażoną w zł oszczędności. P2 jest wybierany, gdy decydent ceni 1 kcal mniej niż $1/1{,}6 = 0{,}625$ zł, P4 gdy więcej niż $0{,}75$ zł, a P3 pomiędzy.
+\item \textbf{Niska wrażliwość poza progami, wysoka przy progach.} W szerokich przedziałach wag decyzja się nie zmienia. W wąskim pasie (szerokość ok.~0,04 w wersji oryginalnej) mała zmiana wagi zmienia decyzję zasadniczo, np. z 800 kcal i 450 zł na 1466,7 kcal i 0 zł.
+\item \textbf{Wpływ skal.} W wersji oryginalnej przy $w_1 = w_2 = 0{,}5$ wybierany jest skrajny punkt P4 (cały budżet na energię), bo 1 kcal i 1 zł traktowane są jako równoważne, a energia ma większy zakres liczbowy. Po normalizacji równe wagi dają kompromisowy wierzchołek P3.
+\item \textbf{Wagi muszą być dodatnie.} Dla $w_1 = 0$ solwer zwrócił P1 o ocenach $(600, 450)$, rozwiązanie zdominowane przez P2. Twierdzenie o efektywności (6.3) wymaga $w_i > 0$. Dla dowolnie małej dodatniej wagi $w_1$ otrzymuje się już P2.
+\end{enumerate}
+
+\section{Maksyminowa skalaryzacja ważona (punkt 4)}
+
+Zgodnie z lekcją~6.1 rozpatrujemy zadanie
+\begin{equation}\label{eq:mm}
+\max\{\, \min\{w_1 f_1(\x),\ w_2 f_2(\x)\} : \x\in Q \,\},\qquad w_1,w_2>0 .
+\end{equation}
+Funkcja minimum jest wklęsła i kawałkami liniowa, więc jej maksymalizację zapisujemy liniowo przy pomocy dodatkowej zmiennej $z$ (lekcja~6.1):
+\begin{equation}\label{eq:mmlin}
+\begin{aligned}
+\max\ & z + \varepsilon\,\bigl(w_1 f_1(\x) + w_2 f_2(\x)\bigr)\\
+\text{p.o. } & z \le w_1 f_1(\x), \quad z \le w_2 f_2(\x),\\
+& \x\in Q,\ \ z\in\R .
+\end{aligned}
+\end{equation}
+Funkcja minimum jest tylko niemalejąca po współrzędnych. Zbiór rozwiązań optymalnych (\ref{eq:mm}) zawiera rozwiązanie efektywne, ale może też zawierać rozwiązania jedynie słabo efektywne. Dlatego zastosowano regularyzowaną skalaryzację maksyminową (lekcja~6.3) ze składnikiem $\varepsilon\sum_i s_i(f_i(\x))$, gdzie $s_i(y_i) = w_i y_i$, oraz $\varepsilon = \varrho/m = 10^{-4}/2$. Przy dowolnym $\varepsilon > 0$ rozwiązanie optymalne regularyzowanej skalaryzacji jest efektywne.
+
+Analogicznie do p.~3 rozpatrzono wariant znormalizowany z funkcjami osiągnięcia $s_i(y_i) = w_i(y_i - y^n_i)/(y^u_i - y^n_i)$ (lekcja~6.2), czyli $z \le w_i \hat f_i(\x)$.
+
+\section{Analiza rozwiązań maksyminowej skalaryzacji ważonej (punkt 5)}
+
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Rozwiązania maksyminowej skalaryzacji ważonej. Kolumna ,,$f_1$ bez $\varepsilon$'' podaje energię rozwiązania zwróconego przez solwer dla zadania bez składnika regularyzacyjnego.}\label{tab:mm}
+\begin{tabular}{r|rrrr|r|rrrr}\toprule
+ & \multicolumn{5}{c|}{oceny oryginalne} & \multicolumn{4}{c}{oceny znormalizowane}\\
+$w_1$ & $x_1$ & $x_2$ & $f_1$ & $f_2$ & $f_1$ bez $\varepsilon$ & $x_1$ & $x_2$ & $f_1$ & $f_2$\\\midrule
+0,05 & 2,926 & 1,000 & 1370,5 & 72,1 & 1370,5 & 3,091 & 1,000 & 1436,5 & 22,6\\
+0,10 & 2,694 & 1,000 & 1277,4 & 141,9 & 1277,4 & 3,015 & 1,000 & 1406,1 & 45,5\\
+0,20 & 2,143 & 1,143 & 1085,7 & 271,4 & 1085,7 & 2,861 & 1,000 & 1344,2 & 91,8\\
+0,30 & 1,568 & 1,373 & 901,7 & 386,4 & 901,7 & 2,703 & 1,000 & 1281,1 & 139,2\\
+0,35 & 1,302 & 1,479 & 816,5 & 439,7 & 816,5 & 2,623 & 1,000 & 1249,1 & 163,2\\
+0,40 & 1,250 & 1,500 & 800,0 & 450,0 & 675,0 & 2,542 & 1,000 & 1216,7 & 187,5\\
+0,45 & 1,250 & 1,500 & 800,0 & 450,0 & 600,0 & 2,444 & 1,022 & 1182,2 & 211,1\\
+0,50 & 1,250 & 1,500 & 800,0 & 450,0 & 600,0 & 2,332 & 1,067 & 1146,2 & 233,7\\
+0,60 & 1,250 & 1,500 & 800,0 & 450,0 & 600,0 & 2,109 & 1,156 & 1074,8 & 278,2\\
+0,70 & 1,250 & 1,500 & 800,0 & 450,0 & 600,0 & 1,889 & 1,244 & 1004,5 & 322,2\\
+0,80 & 1,250 & 1,500 & 800,0 & 450,0 & 600,0 & 1,673 & 1,331 & 935,3 & 365,4\\
+0,90 & 1,250 & 1,500 & 800,0 & 450,0 & 600,0 & 1,460 & 1,416 & 867,2 & 408,0\\
+0,95 & 1,250 & 1,500 & 800,0 & 450,0 & 600,0 & 1,355 & 1,458 & 833,5 & 429,1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.7\textwidth]{fig/mm.pdf}
+\caption{Wektory ocen rozwiązań maksyminowej skalaryzacji ważonej na tle $N(A)$ (etykiety: wartość $w_1$). Romby: wszystkie wektory uzyskane średnią ważoną.}\label{fig:mm}
+\end{figure}
+
+\paragraph{Wnioski.}
+\begin{enumerate}
+\item \textbf{Ciągła parametryzacja $N(A)$.} W odróżnieniu od średniej ważonej rozwiązanie maksyminowe przesuwa się płynnie po łamanej $N(A)$, także po wnętrzach krawędzi (rys.~\ref{fig:mm}). Optimum leży tam, gdzie $w_1 \hat f_1 = w_2 \hat f_2$, czyli na przecięciu $N(A)$ z półprostą z nadiru w kierunku $(1/w_1, 1/w_2)$ (rys.~6.6--6.7 lekcji~6). Dla równych wag w wersji znormalizowanej otrzymujemy $\x = (2{,}332;\ 1{,}067)$ oraz $\y = (1146{,}2;\ 233{,}7)$. Każde kryterium osiąga ok.~52\% zakresu między nadirem a utopią. Jest to kompromis nieosiągalny dla średniej ważonej.
+\item \textbf{Interpretacja wag jest odwrotna niż w średniej ważonej.} Wraz ze wzrostem $w_1$ rozwiązanie przesuwa się w stronę większej oszczędności, a nie większej energii. W ograniczeniu $z \le w_i \hat f_i$ duża waga oznacza, że już mała wartość oceny $i$ wystarcza do osiągnięcia danego poziomu $z$. Zgodnie z twierdzeniem 6.1 wagi generujące rozwiązanie $\y^o$ są odwrotnie proporcjonalne do ocen: $w_i = 1/y^o_i$. Wagi w maksyminie pełnią rolę czynników skalujących, a nie wag kompensacyjnych (lekcja~7.3). Bardziej intuicyjnym parametrem jest kierunek $(1/w_1, 1/w_2)$, czyli proporcje, w jakich mają rosnąć oceny.
+\item \textbf{Weryfikacja twierdzenia 6.1.} Wybrano wektor niezdominowany $\y^o = (1000;\ 325)$, środek krawędzi P2--P3 nieosiągalny średnią ważoną. Dla $\hat\y^o = (0{,}3;\ 0{,}722)$ przyjęto wagi $w_i \propto 1/\hat y^o_i$, czyli $w_1 = 0{,}7065$. Solwer zwrócił dokładnie $\x = (1{,}875;\ 1{,}25)$, $\y = (1000;\ 325)$. Średnia ważona z tymi samymi wagami daje P4. Analogicznie dla $\y^o = (1333{,}3;\ 100)$ na krawędzi P3--P4 ($w_1 = 0{,}2174$) maksymin odtwarza zadany punkt, a średnia ważona daje P2.
+\item \textbf{Rola regularyzacji.} W wersji oryginalnej dla $w_1 \ge 0{,}36$ mamy $w_1 f_1 > w_2 f_2$ na całym $N(A)$, więc o wartości minimum decyduje tylko $f_2$. Maksimum $f_2 = 450$ jest osiągane na odcinku P1--P2, a rozwiązanie jest niejednoznaczne. Bez składnika $\varepsilon$ solwer zwrócił rozwiązania słabo efektywne: $(675; 450)$, $(621{,}4; 450)$ oraz punkt zdominowany P1 $(600; 450)$ (tabela~\ref{tab:mm}). Regularyzacja wybiera efektywny P2 $(800; 450)$. Potwierdza to stwierdzenie z lekcji~6: każde rozwiązanie optymalne skalaryzacji maksyminowej jest tylko słabo efektywne, a regularyzacja sumą ocen gwarantuje efektywność.
+\item \textbf{Wpływ skal.} W wersji oryginalnej zakres wag $w_1 \in (0;\ 0{,}36)$ obejmuje cały zbiór $N(A)$, a dla $w_1 \ge 0{,}36$ rozwiązanie się nie zmienia. Wersja znormalizowana rozkłada rozwiązania równomiernie na całym przedziale $(0,1)$ i jest wygodniejsza do sterowania.
+\item \textbf{Punkty skrajne.} Wierzchołek P4 ma $\hat f_2 = 0$, więc przy dodatnich wagach wartość minimum wynosi w nim 0 i P4 nie jest wyznaczany. Przy $w_1 \to 0$ rozwiązania jedynie do niego dążą. Jest to zgodne z założeniem twierdzenia 6.1 o dodatnich wartościach ocen. Aby wyznaczyć P4, należy przesunąć punkt odniesienia $\y^d$ ściśle poniżej nadiru (lekcja~6.2) albo użyć zadania leksykograficznego (6.2).
+\end{enumerate}
+
+\paragraph{Porównanie skalaryzacji.} Obie skalaryzacje są równie łatwe obliczeniowo: maksymin dodaje do modelu jedną zmienną i $m = 2$ nierówności, więc zadanie pozostaje zadaniem programowania liniowego. Średnia ważona generuje tylko wierzchołkowe rozwiązania efektywne, a jej wyniki są nieciągłe względem wag. Maksyminowa skalaryzacja ważona (z regularyzacją) pozwala wyznaczyć każde rozwiązanie efektywne o dodatnich ocenach, w tym rozwiązania kompromisowe. Dlatego stanowi podstawę metod punktu odniesienia (lekcja~7.2).
+
+\section{Ograniczenia modelu i możliwości rozszerzeń (punkt 6)}
+
+\begin{table}[H]\centering\small
+\caption{Rozszerzenia modelu i ich skutki dla zadania obliczeniowego}
+\begin{tabular}{p{0.3\textwidth}p{0.3\textwidth}p{0.33\textwidth}}\toprule
+ograniczenie modelu & rozszerzenie & skutek obliczeniowy\\\midrule
+tylko 2 koncentraty i 3 składniki & zbiór $K$ i $S$ dowolnej liczności (model już jest indeksowany zbiorami) & nadal LP; rozmiar rośnie liniowo, solwery LP radzą sobie z dziesiątkami tysięcy zmiennych (lekcja~2.1)\\
+brak górnych limitów składników (np. nadmiar soli jest szkodliwy) & ograniczenia $\sum_k a_{sk}x_k \le b^{\max}_s$ & nadal LP; zbiór $Q$ może się zmniejszyć lub stać pusty\\
+zakup w całych opakowaniach (np. worki 25 kg) & $x_k = 25\,n_k$, $n_k \in \mathbb{Z}_+$ & zadanie liniowo-całkowitoliczbowe (lekcja~2.2); metoda podziału i ograniczeń; zbiór ocen niewypukły, więc średnia ważona nie wyznacza części rozwiązań efektywnych (rys.~6.4), maksymin nadal tak\\
+koszt stały dostawy lub minimalna partia zamówienia & binarna flaga dodatniości $u_k$: $x_k \le M u_k$, koszt $d_k u_k$ (lekcja~2.2) & model mieszany 0--1, wzrost trudności obliczeniowej\\
+rabaty ilościowe, malejąca użyteczność energii & funkcje przedziałami liniowe, metoda przyrostów (lekcja~2.2--2.3) & wypukłe przypadki pozostają LP; niewypukłe wymagają zmiennych binarnych\\
+ceny i zawartości znane dokładnie & scenariusze cen lub składu (lekcja~4): oceny dla każdego scenariusza, np. maksymin po scenariuszach lub wartość oczekiwana & liczba ograniczeń i ocen rośnie proporcjonalnie do liczby scenariuszy; nadal LP przy kryteriach liniowych\\
+jeden dzień, brak zapasów & model wielookresowy z bilansem magazynu i zmiennymi cenami & LP o rozmiarze proporcjonalnym do liczby okresów\\
+tylko 2 kryteria & dodatkowe oceny, np. zawartość białka ponad minimum, ślad węglowy, ryzyko dostaw & $m > 2$: analiza graficzna niemożliwa, wektor nadiru z macierzy realizacji celów może nie ograniczać $N(A)$ z dołu (lekcja~5.3); wskazana interaktywna metoda punktu odniesienia (lekcja~7)\\\bottomrule
+\end{tabular}
+\end{table}
+
+Ponadto model zakłada, że cała pasza zielona jest stała i niezależna od zakupu koncentratów, a efekty żywieniowe są addytywne. Uwzględnienie interakcji składników prowadziłoby do zależności nieliniowych (lekcja~2.3), które dla zachowania efektywności obliczeniowej warto aproksymować funkcjami przedziałami liniowymi.
+
+\section{Podsumowanie}
+
+Zadanie jest regularnym dwukryterialnym zadaniem programowania liniowego z wyraźnym konfliktem kryteriów: każda złotówka oszczędności oznacza 1,33--1,6 kcal mniej. Zbiór rozwiązań efektywnych to łamana P2--P3--P4. Wybór między skrajnościami ,,najtaniej'' (800 kcal, 450 zł oszczędności) i ,,najwięcej energii'' (1466,7 kcal, 0 zł) zależy od preferencji decydenta, a model ich nie rozstrzyga. Średnia ważona prowadzi tylko do trzech wierzchołków i jest silnie zależna od skal ocen. Maksyminowa skalaryzacja ważona z regularyzacją i normalizacją utopia--nadir pozwala płynnie sterować kompromisem. Przy równym traktowaniu znormalizowanych kryteriów rekomendowany jest zakup ok.~2,33 kg K1 i 1,07 kg K2 dziennie, co daje 1146 kcal przy wydatkach 966 zł (oszczędność 234 zł).
+
+\appendix
+\section*{Załączniki}
+\texttt{pasze.mod}, \texttt{pasze.dat}, \texttt{pasze.run} (AMPL); \texttt{uruchom\_glpk.py} (uruchomienie w GLPK); \texttt{wyniki.csv} (wszystkie wyniki obliczeń).
+
+\end{document}
