@@ -2,7 +2,7 @@
 
 Ten plik zastępuje treść zadania (PDF „WD: Projekt 1”) i jest ściągą z przedmiotu w zakresie potrzebnym do projektu.
 Czytasz go od góry: najpierw o co chodzi w przedmiocie, potem zadanie, potem odpowiedź na każdy punkt.
-Pełne wyprowadzenia, tabele i wykresy są w [`raport/raport.pdf`](raport/raport.pdf) (to on idzie do oddania).
+Pełne wyprowadzenia, tabele i wykresy są w raporcie: źródło [`raport/raport.tex`](raport/raport.tex), PDF budujesz lokalnie (krok 6 niżej).
 
 ---
 
@@ -288,7 +288,7 @@ python3 projekt1/wykresy/wykresy.py projekt1/raport/fig projekt1/glpk/wyniki.csv
 cd projekt1/raport && pdflatex raport.tex && pdflatex raport.tex   # wymaga LaTeX-a (np. TeX Live)
 ```
 
-Gotowy `raport.pdf` jest już w repo, więc ten krok jest potrzebny tylko po zmianie modelu lub danych.
+PDF raportu nie jest trzymany w repozytorium: budujesz go lokalnie z `raport.tex`. Wykresy (`raport/fig/*.pdf`) są w repo, więc ich odtwarzanie jest potrzebne tylko po zmianie modelu lub danych.
 
 ### Zmiana danych zadania
 
@@ -305,7 +305,7 @@ Wszystkie liczby z treści (składniki, ceny, budżet, minima) są w `ampl/pasze
 
 | plik | co to jest |
 |---|---|
-| [`raport/raport.pdf`](raport/raport.pdf) | raport do oddania (źródło: `raport.tex`, wykresy w `raport/fig/`) |
+| [`raport/raport.tex`](raport/raport.tex) | raport do oddania (PDF budujesz lokalnie: `cd projekt1/raport && pdflatex raport.tex`; wykresy w `raport/fig/`) |
 | `ampl/pasze.mod`, `ampl/pasze.dat` | model i dane w składni AMPL, czytane też przez GLPK |
 | `ampl/pasze.run` | pętla po wagach dla AMPL |
 | `glpk/rozwiaz.py` | jedna decyzja dla wybranych wag (krok 3) |
