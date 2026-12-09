@@ -6,3 +6,5 @@ __pycache__/
 
 # raport budowany lokalnie z raport.tex, nie trafia do repo (wykresy fig/*.pdf zostają)
 projekt1/raport/*.pdf
+# dane autora wstawiane do raportu lokalnie, nie publikowane
+projekt1/raport/autor.tex
