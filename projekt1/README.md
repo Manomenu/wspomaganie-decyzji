@@ -185,29 +185,132 @@ Maksymin ważony z regularyzacją i normalizacją pozwala płynnie wybrać dowol
 
 ---
 
-## 4. Pliki i uruchomienie
+## 4. Jak używać projektu
+
+### Krok 1: zainstaluj GLPK (jednorazowo)
+
+Potrzebujesz Pythona 3 (jest w każdym Linuksie i macOS) i darmowego solwera GLPK, czyli małego programu
+z linii poleceń (ok. 1–2,5 MB, bez konta, licencji ani usług w tle). Wybierz swój system:
+
+```bash
+sudo dnf install glpk-utils     # Fedora
+sudo apt install glpk-utils     # Ubuntu/Debian
+brew install glpk               # macOS
+# Nix / Home Manager: dopisz `glpk` do home.packages i zastosuj konfigurację
+```
+
+Sprawdzenie: `glpsol --version` powinno wypisać `GLPSOL--GLPK LP/MIP Solver 5.0` (lub nowszy).
+
+### Krok 2: pobierz projekt
+
+```bash
+git clone https://github.com/Manomenu/wspomaganie-decyzji.git
+cd wspomaganie-decyzji/projekt1/glpk
+```
+
+### Krok 3: policz jedną decyzję dla wybranych wag (`rozwiaz.py`)
+
+To najwygodniejszy sposób, żeby „pokręcić” wagami i zobaczyć, jak zmienia się decyzja.
+
+```
+python3 rozwiaz.py METODA [W1] [--norm] [--bez-eps]
+```
+
+| argument | znaczenie |
+|---|---|
+| `METODA` | `wazona` (średnia ważona), `maksymin` (maksymin ważony), `f1` (sama energia), `f2` (sama oszczędność) |
+| `W1` | waga energii od 0 do 1 (domyślnie 0,5); waga oszczędności to automatycznie `1 − W1` |
+| `--norm` | oceny znormalizowane: kcal i zł przeliczone na ułamek drogi od nadiru do utopii |
+| `--bez-eps` | maksymin bez regularyzacji (żeby zobaczyć, po co ona jest) |
+
+Przykład i jak czytać wynik:
+
+```
+$ python3 rozwiaz.py maksymin 0.5 --norm
+K1 = 2.332 kg, K2 = 1.067 kg
+energia f1 = 1146.2 kcal, oszczednosc f2 = 233.7 zl (wydatki 966.3 zl)
+```
+
+Pierwsza linia to decyzja (ile kupić dziennie), druga to jej oceny: energia paszy i ile złotych z limitu 1200 zł zostaje.
+
+Gotowe eksperymenty z raportu:
+
+```bash
+python3 rozwiaz.py wazona 0.38             # 800 kcal...
+python3 rozwiaz.py wazona 0.39             # ...a teraz 1200 kcal: wynik skacze na progu 5/13
+python3 rozwiaz.py wazona 0.5              # bez normalizacji równe wagi dają skrajność 1466,7 kcal
+python3 rozwiaz.py wazona 0.5 --norm       # po normalizacji równe wagi dają kompromis 1200 kcal
+python3 rozwiaz.py wazona 0                # waga 0: mieszanka zdominowana (600 kcal)
+python3 rozwiaz.py maksymin 0.5 --norm     # rekomendacja: 1146 kcal / 234 zł
+python3 rozwiaz.py maksymin 0.7 --norm     # większe W1 = WIĘCEJ oszczędności (wagi działają odwrotnie)
+python3 rozwiaz.py maksymin 0.6 --bez-eps  # bez regularyzacji: znowu 600 kcal
+python3 rozwiaz.py maksymin 0.7065 --norm  # trafia dokładnie w (1000 kcal; 325 zł), tw. 6.1
+```
+
+### Krok 4: odtwórz całą analizę z raportu (`uruchom_glpk.py`)
+
+```bash
+python3 uruchom_glpk.py
+```
+
+Skrypt kilkaset razy uruchamia GLPK na tym samym modelu z różnymi wagami (siatka co 0,05 plus punkty wokół progów),
+wypisuje każdy wynik na ekran i zapisuje wszystko do `wyniki.csv`. Z tego pliku pochodzą tabele i wykresy raportu.
+Trwa kilka sekund.
+
+### Krok 5 (opcjonalnie): model bezpośrednio w GLPK
+
+Model i dane są w składni AMPL, którą GLPK też czyta:
+
+```bash
+cd ../ampl
+glpsol -m pasze.mod -d pasze.dat -o wynik.txt   # domyślnie średnia ważona, w1 = w2 = 0,5
+```
+
+W `wynik.txt` szukaj linii `Objective` i `x[K1]`, `x[K2]`. Żeby zmienić wariant bez edycji modelu, dopisz własny
+plik z parametrami, np. `moje.dat`:
+
+```
+param tryb := 4;     # 1 = max energia, 2 = max oszczędność, 3 = średnia ważona, 4 = maksymin
+param w1 := 0.5;
+param w2 := 0.5;
+end;
+```
+
+i uruchom `glpsol -m pasze.mod -d pasze.dat -d moje.dat -o wynik.txt`. Kto ma AMPL, może uruchomić `pasze.run`
+(pętla po wagach).
+
+### Krok 6 (opcjonalnie): wykresy i PDF raportu
+
+```bash
+cd ../..                                   # katalog główny repo
+pip install matplotlib                     # tylko do wykresów
+python3 projekt1/wykresy/wykresy.py projekt1/raport/fig projekt1/glpk/wyniki.csv
+cd projekt1/raport && pdflatex raport.tex && pdflatex raport.tex   # wymaga LaTeX-a (np. TeX Live)
+```
+
+Gotowy `raport.pdf` jest już w repo, więc ten krok jest potrzebny tylko po zmianie modelu lub danych.
+
+### Zmiana danych zadania
+
+Wszystkie liczby z treści (składniki, ceny, budżet, minima) są w `ampl/pasze.dat`. Po zmianie uruchom znowu
+`uruchom_glpk.py`. Uwaga: `rozwiaz.py --norm` ma wpisane na stałe utopię i nadir dla oryginalnych danych
+(linia `U1, U2, N1, N2` na górze pliku); po zmianie danych przepisz je z wyniku `uruchom_glpk.py` (linia `utopia=... nadir=...`).
+
+### Odinstalowanie GLPK
+
+`sudo dnf remove glpk-utils` (Fedora), `sudo apt remove --autoremove glpk-utils` (Ubuntu),
+`brew uninstall glpk` (macOS) albo usuń `glpk` z home.packages (Nix).
+
+## 5. Pliki
 
 | plik | co to jest |
 |---|---|
-| [`raport/raport.pdf`](raport/raport.pdf) | raport do oddania (źródło: `raport.tex`) |
+| [`raport/raport.pdf`](raport/raport.pdf) | raport do oddania (źródło: `raport.tex`, wykresy w `raport/fig/`) |
 | `ampl/pasze.mod`, `ampl/pasze.dat` | model i dane w składni AMPL, czytane też przez GLPK |
-| `ampl/pasze.run` | pętla po wagach dla AMPL (gdy ktoś ma AMPL) |
-| `glpk/uruchom_glpk.py` | pełna analiza w darmowym GLPK, zapisuje `glpk/wyniki.csv` |
-| `glpk/rozwiaz.py` | rozwiązanie dla własnych wag, do zabawy |
-| `wykresy/wykresy.py` | odtwarza wykresy raportu z `wyniki.csv` |
-
-Wymagania: Python 3 i GLPK (ok. 1–2,5 MB): `sudo dnf install glpk-utils` (Fedora),
-`sudo apt install glpk-utils` (Ubuntu), `brew install glpk` (macOS) albo `glpk` w home.packages (Nix).
-
-```bash
-cd projekt1/glpk
-python3 uruchom_glpk.py                    # cała analiza z raportu -> wyniki.csv
-python3 rozwiaz.py wazona 0.38             # 800 kcal...
-python3 rozwiaz.py wazona 0.39             # ...a teraz 1200 kcal: próg 5/13
-python3 rozwiaz.py wazona 0                # waga 0: mieszanka zdominowana (600 kcal)
-python3 rozwiaz.py maksymin 0.5 --norm     # rekomendacja: 1146 kcal / 234 zł
-python3 rozwiaz.py maksymin 0.6 --bez-eps  # bez regularyzacji: znowu 600 kcal
-python3 rozwiaz.py maksymin 0.7065 --norm  # trafia dokładnie w (1000 kcal; 325 zł)
-```
+| `ampl/pasze.run` | pętla po wagach dla AMPL |
+| `glpk/rozwiaz.py` | jedna decyzja dla wybranych wag (krok 3) |
+| `glpk/uruchom_glpk.py` | pełna analiza, zapisuje `glpk/wyniki.csv` (krok 4) |
+| `glpk/wyniki.csv` | wszystkie wyniki obliczeń użyte w raporcie |
+| `wykresy/wykresy.py` | odtwarza wykresy raportu z `wyniki.csv` (krok 6) |
 
 Liczby pochodzą z GLPK 5.0 i zostały sprawdzone solwerem HiGHS.
